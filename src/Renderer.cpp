@@ -12,6 +12,8 @@
 #include <dxgi1_3.h>
 #include <dxgi1_4.h>
 #include <dxgi1_6.h>
+#include <iostream>
+#include <libloaderapi.h>
 #include <minwindef.h>
 #include <stdexcept>
 #include <string>
@@ -158,7 +160,7 @@ void Renderer::changeResolution(UINT width, UINT height)
     const std::array<IUnknown *, 2> pPresentQueue{get_commandQueue().get(), get_commandQueue().get()};
 
     waitForGPU();
-    THROW_IF_FAILED(get_swapChain()->ResizeBuffers1(2, width, height, DXGI_FORMAT_R8G8B8A8_UNORM,
+    THROW_IF_FAILED(get_swapChain()->ResizeBuffers1(swapChainBuffersN, width, height, DXGI_FORMAT_R8G8B8A8_UNORM,
                                                     DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING, creationNodeMask.data(),
                                                     pPresentQueue.data()));
     bindSwapChainBufsTosDescriptors();
@@ -168,15 +170,12 @@ void Renderer::bindSwapChainBufsTosDescriptors()
 {
     winrt::com_ptr<ID3D12Resource> swapChainBuffer;
     CD3DX12_CPU_DESCRIPTOR_HANDLE rtvDescHandle{m_rtvDescHandle};
-    std::wstring baseName = L"Swap Chain buffer #";
 
     for (UINT i = 0; i < swapChainBuffersN; ++i)
     {
-        std::wstringstream finalName{baseName};
-        finalName << i + 1;
-        finalName << '\0'; // make sure the buffer is null terminated
         THROW_IF_FAILED(get_swapChain()->GetBuffer(i, IID_PPV_ARGS(swapChainBuffer.put())));
-        THROW_IF_FAILED(swapChainBuffer->SetName(finalName.view().data()));
+        std::wstring name = L"Swap Chain buffer #" + std::to_wstring(i + 1);
+        THROW_IF_FAILED(swapChainBuffer->SetName(name.c_str()));
         m_d3d12device->CreateRenderTargetView(swapChainBuffer.get(), nullptr, rtvDescHandle);
         rtvDescHandle.Offset(1, m_rtvDescriptorSize);
     }
@@ -207,21 +206,21 @@ void Renderer::render()
 void Renderer::frameBegin()
 {
     winrt::com_ptr<ID3D12Resource> currentBuffer;
-    const UINT bufferIdx = get_swapChain()->GetCurrentBackBufferIndex();
+    const UINT bufferIdx = m_swapChain->GetCurrentBackBufferIndex();
     m_currentRenderTargetView = m_rtvDescHandle;
     m_currentRenderTargetView.Offset(static_cast<INT>(bufferIdx), m_rtvDescriptorSize);
 
-    get_swapChain()->GetBuffer(bufferIdx, IID_PPV_ARGS(currentBuffer.put()));
+    m_swapChain->GetBuffer(bufferIdx, IID_PPV_ARGS(currentBuffer.put()));
     m_barrierToRender.Transition.pResource = currentBuffer.get();
     m_barrierToPresent.Transition.pResource = currentBuffer.get();
 
-    THROW_IF_FAILED(get_commandAllocator()->Reset());
-    THROW_IF_FAILED(m_graphicsCommandList->Reset(get_commandAllocator().get(), m_initialPipelineState.get()));
+    THROW_IF_FAILED(m_commandAllocator->Reset());
+    THROW_IF_FAILED(m_graphicsCommandList->Reset(m_commandAllocator.get(), m_initialPipelineState.get()));
 
     m_graphicsCommandList->ResourceBarrier(1, &m_barrierToRender);
     m_graphicsCommandList->OMSetRenderTargets(1, &m_currentRenderTargetView, FALSE, nullptr);
 
-    get_graphicsCommandList()->ClearRenderTargetView(m_currentRenderTargetView, m_bgColor.data(), 0, nullptr);
+    m_graphicsCommandList->ClearRenderTargetView(m_currentRenderTargetView, m_bgColor.data(), 0, nullptr);
 }
 
 void Renderer::frameEnd()
@@ -231,7 +230,7 @@ void Renderer::frameEnd()
 
     THROW_IF_FAILED(m_fence->Signal(m_fence->GetCompletedValue() + 1));
     ID3D12GraphicsCommandList *tmp_commandLists = m_graphicsCommandList.get();
-    get_commandQueue()->ExecuteCommandLists(1, reinterpret_cast<ID3D12CommandList **>(&tmp_commandLists));
+    m_commandQueue->ExecuteCommandLists(1, reinterpret_cast<ID3D12CommandList **>(&tmp_commandLists));
 
     waitForGPU();
 

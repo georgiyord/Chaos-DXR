@@ -108,17 +108,23 @@ void TriangleRenderer::init()
         createVertexBufferNonCheckered();
     }
 
-    const CD3DX12_VERSIONED_ROOT_SIGNATURE_DESC rootSignatureDesc(D3D12_ROOT_SIGNATURE_DESC1{
-        .NumParameters = 0,
-        .pParameters = nullptr,
-        .NumStaticSamplers = 0,
-        .pStaticSamplers = nullptr,
-        .Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT,
-    });
+    // const CD3DX12_VERSIONED_ROOT_SIGNATURE_DESC rootSignatureDesc(D3D12_ROOT_SIGNATURE_DESC1{
+    //     .NumParameters = 0,
+    //     .pParameters = nullptr,
+    //     .NumStaticSamplers = 0,
+    //     .pStaticSamplers = nullptr,
+    //     .Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT,
+    // });
+
+    const CD3DX12_ROOT_SIGNATURE_DESC rootSignatureDesc{0, nullptr, 0, nullptr,
+                                                        D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT};
+
     winrt::com_ptr<ID3DBlob> blob;
     winrt::com_ptr<ID3DBlob> errorBlob;
 
-    THROW_IF_FAILED(D3D12SerializeVersionedRootSignature(&rootSignatureDesc, blob.put(), errorBlob.put()));
+    // THROW_IF_FAILED(D3D12SerializeVersionedRootSignature(&rootSignatureDesc, blob.put(), errorBlob.put()));
+    THROW_IF_FAILED(
+        D3D12SerializeRootSignature(&rootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1_0, blob.put(), errorBlob.put()));
 
     THROW_IF_FAILED(get_d3d12device()->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(),
                                                            IID_PPV_ARGS(m_rootSignature.put())));
