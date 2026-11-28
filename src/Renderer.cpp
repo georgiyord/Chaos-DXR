@@ -1,4 +1,5 @@
 #include "Renderer.hpp"
+#include "RenderDocDebugBase.hpp"
 #include "utils.hpp"
 #include <Windows.h>
 #include <array>
@@ -12,6 +13,7 @@
 #include <dxgi1_3.h>
 #include <dxgi1_4.h>
 #include <dxgi1_6.h>
+#include <libloaderapi.h>
 #include <minwindef.h>
 #include <stdexcept>
 #include <string>
@@ -206,6 +208,8 @@ void Renderer::render()
 
 void Renderer::frameBegin()
 {
+    RENDERDOC_EXPRESSION(
+        if (get_RenderDocAPI() != nullptr) { get_RenderDocAPI()->StartFrameCapture(nullptr, nullptr); })
     winrt::com_ptr<ID3D12Resource> currentBuffer;
     const UINT bufferIdx = get_swapChain()->GetCurrentBackBufferIndex();
     m_currentRenderTargetView = m_rtvDescHandle;
@@ -243,6 +247,8 @@ void Renderer::frameEnd()
     };
 
     THROW_IF_FAILED(get_swapChain()->Present1(0, DXGI_PRESENT_ALLOW_TEARING, &presentParams));
+
+    RENDERDOC_EXPRESSION(if (get_RenderDocAPI() != nullptr) { get_RenderDocAPI()->EndFrameCapture(nullptr, nullptr); })
 
     incrementFrameIdx();
 }

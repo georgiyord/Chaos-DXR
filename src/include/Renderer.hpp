@@ -1,12 +1,17 @@
 #pragma once
 
+#include "RenderDocDebugBase.hpp"
 #include "utils.hpp"
 #include <directx/d3dx12.h>
 #include <dxgi1_4.h>
 #include <wil/resource.h>
 #include <winrt/base.h>
 
+#ifdef USE_RENDERDOC
+class Renderer : public RENDERDOC_DEBUG_BASE_API_CLASS
+#else
 class Renderer
+#endif
 {
   private:
     static constexpr UINT swapChainBuffersN = 2;

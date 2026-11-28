@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.21.0)
+
+option(USE_RENDERDOC OFF)
+set(CACHE{RENDERDOC_PATH} TYPE PATH VALUE "")
+
 project(
-  Chaos-DXR
+  Chaos-DXR1
   VERSION 0.1.0
   LANGUAGES C CXX)
 
@@ -136,4 +140,19 @@ if(CMAKE_HOST_WIN32)
   target_compile_definitions(Chaos-DXR PRIVATE WIN_HOST=1)
 else()
   target_compile_definitions(Chaos-DXR PRIVATE WIN_HOST=0)
+endif()
+
+if(USE_RENDERDOC)
+  if("${RENDERDOC_PATH}" STREQUAL "")
+    message(FATAL_ERROR
+      "USE_RENDERDOC is ON but RENDERDOC_PATH is empty. "
+      "Configure with -DRENDERDOC_PATH=<path>")
+  endif()
+file(TO_NATIVE_PATH "${RENDERDOC_PATH}" RENDERDOC_PATH)
+string(REPLACE "\\" "\\\\" RENDERDOC_PATH ${RENDERDOC_PATH})
+target_compile_definitions(Chaos-DXR
+  PRIVATE USE_RENDERDOC
+  PRIVATE "RENDERDOC_LIB_PATH=L\"${RENDERDOC_PATH}\\\\renderdoc.dll\"")
+target_include_directories(Chaos-DXR SYSTEM PRIVATE
+  "${PROJECT_SOURCE_DIR}/vendor/RenderDoc")
 endif()
