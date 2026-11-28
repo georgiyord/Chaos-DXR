@@ -129,7 +129,6 @@ Renderer::Renderer(HWND handle) : m_windowHandle(handle)
     THROW_IF_FAILED(pFactory->MakeWindowAssociation(m_windowHandle, DXGI_MWA_NO_ALT_ENTER));
 
     m_swapChain = swapChain.as<IDXGISwapChain3>();
-
     constexpr D3D12_DESCRIPTOR_HEAP_DESC rtvDescriber = {
         .Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV,
         .NumDescriptors = swapChainBuffersN,
@@ -145,6 +144,8 @@ Renderer::Renderer(HWND handle) : m_windowHandle(handle)
     m_synchEvent.create();
 
     m_rtvDescriptorSize = m_d3d12device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+
+    bindSwapChainBufsTosDescriptors();
 }
 
 void Renderer::changeResolution(UINT width, UINT height)
