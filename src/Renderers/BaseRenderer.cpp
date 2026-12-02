@@ -1,4 +1,4 @@
-#include "Renderer.hpp"
+#include "BaseRenderer.hpp"
 #include "utils.hpp"
 #include <Windows.h>
 #include <array>
@@ -196,10 +196,10 @@ void Renderer::waitForGPU()
     }
 }
 
-void Renderer::render()
+void Renderer::render(const FrameData &framedata)
 {
     frameBegin();
-    setupCommands();
+    setupCommands(framedata);
     frameEnd();
 }
 

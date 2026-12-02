@@ -3,15 +3,19 @@
 #include "ConstColorVS.h"
 #include "utils.hpp"
 #include <Windows.h>
-#include <array>
 #include <basetsd.h>
 #include <cmath>
+#include <d3d12.h>
 #include <directx/d3d12.h>
 #include <directx/d3dcommon.h>
 #include <directx/d3dx12.h>
+#include <directx/d3dx12_barriers.h>
+#include <directx/d3dx12_default.h>
+#include <directx/d3dx12_root_signature.h>
 #include <directx/dxgiformat.h>
 #include <minwindef.h>
 #include <numbers>
+#include <rpcdcep.h>
 #include <wil/result_macros.h>
 #include <winrt/base.h>
 

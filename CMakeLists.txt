@@ -7,20 +7,19 @@ project(
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # set(CMAKE_CXX_CLANG_TIDY clang-tidy --extra-arg-before=-EHsc)
 
-# add_executable(Chaos-DXR src/main.cpp src/RechtRenderer.cpp src/Renderer.cpp)
-
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
 qt_standard_project_setup()
 
-# qt_add_executable(Chaos-DXR src/main.cpp src/MovingBarRenderer.cpp src/Renderer.cpp src/TriangleRenderer.cpp)
-# qt_add_executable(Chaos-DXR src/main.cpp src/Renderer.cpp src/Renderers/MovingBarRenderer/MovingBarRenderer.cpp)
-qt_add_executable(Chaos-DXR src/main.cpp src/Renderer.cpp src/Renderers/TriangleRenderer/TriangleRenderer.cpp)
+qt_add_executable(Chaos-DXR 
+  src/main.cpp
+  src/UI/MainWindow.cpp src/UI/DX12Viewport.cpp
+  src/Renderers/BaseRenderer.cpp src/Renderers/TriangleRenderer/TriangleRenderer.cpp
+)
 
 add_subdirectory("vendor/DirectX-Headers")
 target_link_libraries(Chaos-DXR PRIVATE DirectX-Headers)
-
 
 ### Shader compilation
 
@@ -84,7 +83,7 @@ set_target_properties(Chaos-DXR PROPERTIES
   WIN32_EXECUTABLE ON
 )
 target_include_directories(Chaos-DXR PRIVATE
-  "${PROJECT_SOURCE_DIR}/src/include"
+  "${PROJECT_SOURCE_DIR}/src"
   "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_include_directories(Chaos-DXR SYSTEM PRIVATE
   "${PROJECT_SOURCE_DIR}/vendor/wil/include")

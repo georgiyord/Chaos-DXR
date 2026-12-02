@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Renderer.hpp"
+#include "Renderers/BaseRenderer.hpp"
+
 class TriangleRenderer final : public Renderer
 {
     Color m_triangleColor{1.F, 0.F, 0.F, 1.F};
@@ -29,5 +30,4 @@ class TriangleRenderer final : public Renderer
     void setTriangleTranslation(bool value) noexcept;
     void setTriangleRotation(bool value) noexcept;
     void setTriangleCheckeredPattern(bool value);
-    void update() override;
 };

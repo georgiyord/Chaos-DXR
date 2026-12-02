@@ -423,8 +423,20 @@ template <UINT64 Capacity> class UINTRingBuffer
 
 struct Vertex
 {
-    float x, y;
-    constexpr Vertex(float x, float y) : x(x), y(y)
+    std::array<FLOAT, 2> coords;
+    constexpr Vertex(FLOAT x, FLOAT y) : coords({x, y})
     {
     }
+    constexpr Vertex() : coords({0, 0})
+    {
+    }
+    [[nodiscard]] const void *data() const
+    {
+        return coords.data();
+    }
+};
+
+struct FrameData
+{
+    Vertex cursorPos; // NDC space
 };

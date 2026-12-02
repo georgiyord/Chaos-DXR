@@ -37,8 +37,7 @@ class Renderer
     void bindSwapChainBufsTosDescriptors();
     void frameBegin();
     void frameEnd();
-    virtual void setupCommands() = 0;
-    void waitForGPU();
+    virtual void setupCommands(const FrameData &) = 0;
     DebugOnly(bool safeToDestruct = false);
 
   protected:
@@ -54,6 +53,7 @@ class Renderer
     [[nodiscard]] UINT get_width() const noexcept;
     [[nodiscard]] UINT get_height() const noexcept;
     void set_initialPipelineState(winrt::com_ptr<ID3D12PipelineState> &&initialPipelineState) noexcept;
+    void waitForGPU();
 
   public:
     virtual ~Renderer();
@@ -63,7 +63,7 @@ class Renderer
 
     [[nodiscard]] SIZE_T get_frameIdx() const noexcept;
     void changeResolution(UINT width, UINT height);
-    void render();
+    void render(const FrameData &frameData);
     void shutdown();
     void set_bgColor(const Color &color) noexcept;
     virtual void update()
