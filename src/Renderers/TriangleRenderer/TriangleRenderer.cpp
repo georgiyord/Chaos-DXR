@@ -29,10 +29,6 @@ constexpr UINT checkeredVertexCount = (rows * cols / 2) * 3 * 2;
 
 void TriangleRenderer::resetVertexBuffer() noexcept
 {
-    if (m_vertexBuffer)
-    {
-        m_vertexBuffer->Unmap(0, nullptr);
-    }
     m_vertexBuffer = nullptr;
     m_vertices = nullptr;
     m_verticesCount = 0;
@@ -42,37 +38,57 @@ void TriangleRenderer::resetVertexBuffer() noexcept
 void TriangleRenderer::createVertexBufferNonCheckered()
 {
     m_verticesCount = nonCheckeredVertexCount;
-    const CD3DX12_HEAP_PROPERTIES heapProperties(D3D12_HEAP_TYPE_UPLOAD);
+    const CD3DX12_HEAP_PROPERTIES heapPropertiesUpload(D3D12_HEAP_TYPE_UPLOAD);
     const CD3DX12_RESOURCE_DESC resourceDesc = CD3DX12_RESOURCE_DESC::Buffer(sizeof(Vertex) * m_verticesCount);
+    winrt::com_ptr<ID3D12Resource> uploadHeap;
 
-    THROW_IF_FAILED(get_d3d12device()->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &resourceDesc,
-                                                               D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
+    THROW_IF_FAILED(get_d3d12device()->CreateCommittedResource(&heapPropertiesUpload, D3D12_HEAP_FLAG_NONE,
+                                                               &resourceDesc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                                               nullptr, IID_PPV_ARGS(uploadHeap.put())));
+    THROW_IF_FAILED(uploadHeap->Map(0, nullptr, reinterpret_cast<void **>(&m_vertices)));
+
+    m_vertices[0] = tr_v0;
+    m_vertices[1] = tr_v1;
+    m_vertices[2] = tr_v2;
+
+    const CD3DX12_HEAP_PROPERTIES heapPropertiesGPU(D3D12_HEAP_TYPE_DEFAULT);
+
+    THROW_IF_FAILED(get_d3d12device()->CreateCommittedResource(&heapPropertiesGPU, D3D12_HEAP_FLAG_NONE, &resourceDesc,
+                                                               D3D12_RESOURCE_STATE_COMMON, nullptr,
                                                                IID_PPV_ARGS(m_vertexBuffer.put())));
-    THROW_IF_FAILED(m_vertexBuffer->Map(0, nullptr, reinterpret_cast<void **>(&m_vertices)));
 
     m_vertexBufferView.BufferLocation = m_vertexBuffer->GetGPUVirtualAddress();
     m_vertexBufferView.SizeInBytes = sizeof(Vertex) * m_verticesCount;
     m_vertexBufferView.StrideInBytes = sizeof(Vertex);
 
-    m_vertices[0] = tr_v0;
-    m_vertices[1] = tr_v1;
-    m_vertices[2] = tr_v2;
+    THROW_IF_FAILED(get_commandAllocator()->Reset());
+    THROW_IF_FAILED(get_graphicsCommandList()->Reset(get_commandAllocator().get(), nullptr));
+
+    const auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(m_vertexBuffer.get(), D3D12_RESOURCE_STATE_COPY_DEST,
+                                                              D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+
+    get_graphicsCommandList()->CopyBufferRegion(m_vertexBuffer.get(), 0, uploadHeap.get(), 0,
+                                                sizeof(Vertex) * m_verticesCount);
+    get_graphicsCommandList()->ResourceBarrier(1, &barrier);
+    get_graphicsCommandList()->Close();
+    auto *commandLists = reinterpret_cast<ID3D12CommandList *>(get_graphicsCommandList().get());
+    get_commandQueue()->ExecuteCommandLists(1, &commandLists);
+    waitForGPU();
 }
 
 void TriangleRenderer::createVertexBufferCheckered()
 {
     m_verticesCount = checkeredVertexCount;
-    const CD3DX12_HEAP_PROPERTIES heapProperties(D3D12_HEAP_TYPE_UPLOAD);
+    const CD3DX12_HEAP_PROPERTIES heapPropertiesUpload(D3D12_HEAP_TYPE_UPLOAD);
     const CD3DX12_RESOURCE_DESC resourceDesc = CD3DX12_RESOURCE_DESC::Buffer(sizeof(Vertex) * m_verticesCount);
+    winrt::com_ptr<ID3D12Resource> uploadHeap;
 
-    THROW_IF_FAILED(get_d3d12device()->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &resourceDesc,
-                                                               D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-                                                               IID_PPV_ARGS(m_vertexBuffer.put())));
-    THROW_IF_FAILED(m_vertexBuffer->Map(0, nullptr, reinterpret_cast<void **>(&m_vertices)));
+    THROW_IF_FAILED(get_d3d12device()->CreateCommittedResource(&heapPropertiesUpload, D3D12_HEAP_FLAG_NONE,
+                                                               &resourceDesc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                                               nullptr, IID_PPV_ARGS(uploadHeap.put())));
+    THROW_IF_FAILED(uploadHeap->Map(0, nullptr, reinterpret_cast<void **>(&m_vertices)));
 
-    m_vertexBufferView.BufferLocation = m_vertexBuffer->GetGPUVirtualAddress();
-    m_vertexBufferView.SizeInBytes = sizeof(Vertex) * m_verticesCount;
-    m_vertexBufferView.StrideInBytes = sizeof(Vertex);
+    SIZE_T vertIdx = 0;
 
     for (UINT i = 0; i < rows; ++i)
     {
@@ -87,14 +103,38 @@ void TriangleRenderer::createVertexBufferCheckered()
             const FLOAT col0 = -1.0F + 2 * static_cast<FLOAT>(j) / static_cast<FLOAT>(cols);
             const FLOAT col1 = -1.0F + 2 * static_cast<FLOAT>(j + 1) / static_cast<FLOAT>(cols);
 
-            m_vertices[0 + (i * cols + j) * 3] = Vertex{row0, col0};
-            m_vertices[1 + (i * cols + j) * 3] = Vertex{row1, col1};
-            m_vertices[2 + (i * cols + j) * 3] = Vertex{row1, col0};
-            m_vertices[3 + (i * cols + j) * 3] = Vertex{row0, col0};
-            m_vertices[4 + (i * cols + j) * 3] = Vertex{row0, col1};
-            m_vertices[5 + (i * cols + j) * 3] = Vertex{row1, col1};
+            m_vertices[vertIdx++] = Vertex{row0, col0};
+            m_vertices[vertIdx++] = Vertex{row1, col1};
+            m_vertices[vertIdx++] = Vertex{row1, col0};
+            m_vertices[vertIdx++] = Vertex{row0, col0};
+            m_vertices[vertIdx++] = Vertex{row0, col1};
+            m_vertices[vertIdx++] = Vertex{row1, col1};
         }
     }
+
+    const CD3DX12_HEAP_PROPERTIES heapPropertiesGPU(D3D12_HEAP_TYPE_DEFAULT);
+
+    THROW_IF_FAILED(get_d3d12device()->CreateCommittedResource(&heapPropertiesGPU, D3D12_HEAP_FLAG_NONE, &resourceDesc,
+                                                               D3D12_RESOURCE_STATE_COMMON, nullptr,
+                                                               IID_PPV_ARGS(m_vertexBuffer.put())));
+
+    m_vertexBufferView.BufferLocation = m_vertexBuffer->GetGPUVirtualAddress();
+    m_vertexBufferView.SizeInBytes = sizeof(Vertex) * m_verticesCount;
+    m_vertexBufferView.StrideInBytes = sizeof(Vertex);
+
+    THROW_IF_FAILED(get_commandAllocator()->Reset());
+    THROW_IF_FAILED(get_graphicsCommandList()->Reset(get_commandAllocator().get(), nullptr));
+
+    const auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(m_vertexBuffer.get(), D3D12_RESOURCE_STATE_COPY_DEST,
+                                                              D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+
+    get_graphicsCommandList()->CopyBufferRegion(m_vertexBuffer.get(), 0, uploadHeap.get(), 0,
+                                                sizeof(Vertex) * m_verticesCount);
+    get_graphicsCommandList()->ResourceBarrier(1, &barrier);
+    get_graphicsCommandList()->Close();
+    auto *commandLists = reinterpret_cast<ID3D12CommandList *>(get_graphicsCommandList().get());
+    get_commandQueue()->ExecuteCommandLists(1, &commandLists);
+    waitForGPU();
 }
 
 void TriangleRenderer::init()
@@ -108,16 +148,12 @@ void TriangleRenderer::init()
         createVertexBufferNonCheckered();
     }
 
-    // const CD3DX12_VERSIONED_ROOT_SIGNATURE_DESC rootSignatureDesc(D3D12_ROOT_SIGNATURE_DESC1{
-    //     .NumParameters = 0,
-    //     .pParameters = nullptr,
-    //     .NumStaticSamplers = 0,
-    //     .pStaticSamplers = nullptr,
-    //     .Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT,
-    // });
-
-    const CD3DX12_ROOT_SIGNATURE_DESC rootSignatureDesc{0, nullptr, 0, nullptr,
-                                                        D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT};
+    CD3DX12_ROOT_PARAMETER rootParams;
+    rootParams.InitAsConstants(3, 0);
+    CD3DX12_ROOT_SIGNATURE_DESC rootSignatureDesc{CD3DX12_DEFAULT{}};
+    rootSignatureDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
+    rootSignatureDesc.NumParameters = 1;
+    rootSignatureDesc.pParameters = &rootParams;
 
     winrt::com_ptr<ID3DBlob> blob;
     winrt::com_ptr<ID3DBlob> errorBlob;
@@ -177,79 +213,19 @@ winrt::com_ptr<ID3D12PipelineState> TriangleRenderer::setupPipelineState()
     return pipelineState;
 }
 
-void TriangleRenderer::setupCommands()
+void TriangleRenderer::setupCommands(const FrameData &frameData)
 {
     const CD3DX12_VIEWPORT viewport(0.F, 0.F, static_cast<FLOAT>(get_width()), static_cast<FLOAT>(get_height()), 0.F,
                                     0.F);
     const CD3DX12_RECT rect(0, 0, static_cast<LONG>(get_width()), static_cast<LONG>(get_height()));
     get_graphicsCommandList()->SetGraphicsRootSignature(m_rootSignature.get());
+    get_graphicsCommandList()->SetGraphicsRoot32BitConstant(0, static_cast<UINT>(get_frameIdx()), 0);
+    get_graphicsCommandList()->SetGraphicsRoot32BitConstants(0, 2, frameData.cursorPos.data(), 1);
     get_graphicsCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     get_graphicsCommandList()->IASetVertexBuffers(0, 1, &m_vertexBufferView);
     get_graphicsCommandList()->RSSetViewports(1, &viewport);
     get_graphicsCommandList()->RSSetScissorRects(1, &rect);
     get_graphicsCommandList()->DrawInstanced(m_verticesCount, 1, 0, 0);
-}
-
-void TriangleRenderer::update()
-{
-    Renderer::update();
-    constexpr UINT cycle = 1000;
-    static FLOAT offset = 0;
-    FLOAT s = 0.F;
-    FLOAT c = 1.F;
-    constexpr FLOAT translationModifier = 0.001F;
-    constexpr FLOAT rotationModifier = 0.001F;
-    if (m_triangleTranslation)
-    {
-        if ((get_frameIdx() + cycle / 2) % (cycle * 2) < cycle)
-        {
-            offset += translationModifier;
-        }
-        else
-        {
-            offset -= translationModifier;
-        }
-    }
-    if (m_triangleRotation)
-    {
-        s = std::sinf(get_frameIdx() * rotationModifier);
-        c = std::cosf(get_frameIdx() * rotationModifier);
-    }
-    constexpr auto transformVertex = [](const Vertex &v, FLOAT s, FLOAT c, FLOAT offset) {
-        return Vertex{v.x * c + v.y * s + offset, v.x * (-s) + v.y * c};
-    };
-    if (m_triangleCheckeredPattern)
-    {
-        UINT counter = 0;
-        for (UINT i = 0; i < rows; ++i)
-        {
-            for (UINT j = 0; j < cols; ++j)
-            {
-                if ((i + j) % 2 == 0)
-                {
-                    continue;
-                }
-                const FLOAT row0 = -1.0F + 2 * static_cast<FLOAT>(i) / static_cast<FLOAT>(rows);
-                const FLOAT row1 = -1.0F + 2 * static_cast<FLOAT>(i + 1) / static_cast<FLOAT>(rows);
-                const FLOAT col0 = -1.0F + 2 * static_cast<FLOAT>(j) / static_cast<FLOAT>(cols);
-                const FLOAT col1 = -1.0F + 2 * static_cast<FLOAT>(j + 1) / static_cast<FLOAT>(cols);
-
-                m_vertices[counter + 0] = transformVertex(Vertex{row0, col0}, s, c, offset);
-                m_vertices[counter + 1] = transformVertex(Vertex{row1, col1}, s, c, offset);
-                m_vertices[counter + 2] = transformVertex(Vertex{row1, col0}, s, c, offset);
-                m_vertices[counter + 3] = transformVertex(Vertex{row0, col0}, s, c, offset);
-                m_vertices[counter + 4] = transformVertex(Vertex{row0, col1}, s, c, offset);
-                m_vertices[counter + 5] = transformVertex(Vertex{row1, col1}, s, c, offset);
-                counter += 6;
-            }
-        }
-    }
-    else
-    {
-        m_vertices[0] = transformVertex(tr_v0, s, c, offset);
-        m_vertices[1] = transformVertex(tr_v1, s, c, offset);
-        m_vertices[2] = transformVertex(tr_v2, s, c, offset);
-    }
 }
 
 void TriangleRenderer::setTriangleColor(const Color &color) noexcept

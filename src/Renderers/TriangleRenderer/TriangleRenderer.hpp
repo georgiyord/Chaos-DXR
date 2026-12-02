@@ -13,7 +13,7 @@ class TriangleRenderer final : public Renderer
     bool m_triangleRotation = false;
     bool m_triangleCheckeredPattern = false;
 
-    void setupCommands() override;
+    void setupCommands(const FrameData &frameData) override;
     winrt::com_ptr<ID3D12PipelineState> setupPipelineState();
     void init();
     void resetVertexBuffer() noexcept;
