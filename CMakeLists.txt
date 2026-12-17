@@ -1,4 +1,52 @@
 cmake_minimum_required(VERSION 3.21.0)
+
+project(Yellor-Renderer-lib VERSION 0.1.0 LANGUAGES C CXX)
+
+add_library(Yellow-Renderer-lib MODULE 
+src/Renderer/Renderer.cpp
+
+src/Renderer/Parsers/CRTSceneParser/AABB.cpp
+src/Renderer/Parsers/CRTSceneParser/AccelerationTree.cpp
+src/Renderer/Parsers/CRTSceneParser/Bitmap.cpp
+src/Renderer/Parsers/CRTSceneParser/Camera.cpp
+src/Renderer/Parsers/CRTSceneParser/Color.cpp
+src/Renderer/Parsers/CRTSceneParser/ColorView.tpp
+src/Renderer/Parsers/CRTSceneParser/Material.cpp
+src/Renderer/Parsers/CRTSceneParser/Matrix3x3.cpp
+src/Renderer/Parsers/CRTSceneParser/Mesh.cpp
+src/Renderer/Parsers/CRTSceneParser/Ray.cpp
+src/Renderer/Parsers/CRTSceneParser/Scene.cpp
+src/Renderer/Parsers/CRTSceneParser/SpotLight.cpp
+src/Renderer/Parsers/CRTSceneParser/Texture.cpp
+src/Renderer/Parsers/CRTSceneParser/Triangle.cpp
+src/Renderer/Parsers/CRTSceneParser/Vectors.cpp
+)
+
+add_subdirectory("vendor/DirectX-Headers")
+target_link_libraries(Yellow-Renderer-lib PRIVATE DirectX-Headers)
+
+target_compile_options(Yellow-Renderer-lib PRIVATE
+  /W4
+  /WX
+  /EHsc
+)
+
+set_target_properties(Yellow-Renderer-lib PROPERTIES
+  CXX_STANDARD 23
+  OUTPUT_NAME YellowRendererLib
+)
+
+target_include_directories(Yellow-Renderer-lib PRIVATE
+  "${PROJECT_SOURCE_DIR}/src/Renderer")
+target_include_directories(Yellow-Renderer-lib SYSTEM PRIVATE
+  "${PROJECT_SOURCE_DIR}/vendor/wil/include"
+  "${PROJECT_SOURCE_DIR}/vendor/stb"
+  "${PROJECT_SOURCE_DIR}/vendor/rapidjson"
+  "${CMAKE_CURRENT_BINARY_DIR}/generated"
+)
+
+target_compile_definitions(Yellow-Renderer-lib PRIVATE NOMINMAX)
+
 project(
   Chaos-DXR
   VERSION 0.1.0
@@ -14,22 +62,20 @@ qt_standard_project_setup()
 
 qt_add_executable(Chaos-DXR 
   src/main.cpp
+  # src/UI/MainWindow.cpp src/UI/DX12Viewport.cpp src/UI/RendererModuleHandler.cpp
   src/UI/MainWindow.cpp src/UI/DX12Viewport.cpp
-  src/Renderers/BaseRenderer.cpp src/Renderers/TriangleRenderer/TriangleRenderer.cpp
 )
 
-add_subdirectory("vendor/DirectX-Headers")
-target_link_libraries(Chaos-DXR PRIVATE DirectX-Headers)
 
-### Shader compilation
+# ### Shader compilation
 
 set(SHADER_OUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 file(MAKE_DIRECTORY "${SHADER_OUT_DIR}")
 set(GENERATED_SHADER_HEADERS "")
 
-set(HLSL_SHADER_FILES src/Renderers/TriangleRenderer/ConstColorVS.hlsl src/Renderers/TriangleRenderer/ConstColorPS.hlsl)
-set_source_files_properties(src/Renderers/TriangleRenderer/ConstColorVS.hlsl PROPERTIES VS_SHADER_TYPE "vs")
-set_source_files_properties(src/Renderers/TriangleRenderer/ConstColorPS.hlsl PROPERTIES VS_SHADER_TYPE "ps")
+set(HLSL_SHADER_FILES src/Renderer/ConstColorVS.hlsl src/Renderer/ConstColorPS.hlsl)
+set_source_files_properties(src/Renderer/ConstColorVS.hlsl PROPERTIES VS_SHADER_TYPE "vs")
+set_source_files_properties(src/Renderer/ConstColorPS.hlsl PROPERTIES VS_SHADER_TYPE "ps")
 
 foreach(FILE ${HLSL_SHADER_FILES})
   get_filename_component(FILE_WE ${FILE} NAME_WE)
@@ -65,7 +111,7 @@ foreach(FILE ${HLSL_SHADER_FILES})
 
 endforeach(FILE)
 
-target_sources(Chaos-DXR PRIVATE ${GENERATED_SHADER_HEADERS})
+target_sources(Yellow-Renderer-lib PRIVATE ${GENERATED_SHADER_HEADERS})
 set_source_files_properties(${GENERATED_SHADER_HEADERS} PROPERTIES GENERATED TRUE)
 
 target_link_libraries(Chaos-DXR PRIVATE Qt6::Widgets)
@@ -73,9 +119,7 @@ target_link_libraries(Chaos-DXR PRIVATE Qt6::Widgets)
 target_compile_options(Chaos-DXR PRIVATE
   /W4
   /WX
-  /permissive-
   /EHsc
-  /Zc:__cplusplus
 )
 set_target_properties(Chaos-DXR PROPERTIES
   CXX_STANDARD 23
@@ -83,10 +127,8 @@ set_target_properties(Chaos-DXR PROPERTIES
   WIN32_EXECUTABLE ON
 )
 target_include_directories(Chaos-DXR PRIVATE
-  "${PROJECT_SOURCE_DIR}/src"
-  "${CMAKE_CURRENT_BINARY_DIR}/generated")
-target_include_directories(Chaos-DXR SYSTEM PRIVATE
-  "${PROJECT_SOURCE_DIR}/vendor/wil/include")
+  "${PROJECT_SOURCE_DIR}/src/UI"
+  "${PROJECT_SOURCE_DIR}/src/Renderer")
 
 add_custom_command(
   TARGET Chaos-DXR
@@ -99,6 +141,7 @@ add_custom_command(
           "$<TARGET_FILE:Chaos-DXR>"
   COMMENT "Deploying Qt runtime next to Chaos-DXR.exe")
 
+add_definitions(-DUNICODE)
 
 if(NOT CMAKE_HOST_WIN32)
   set(MSVC_DIR "${PROJECT_SOURCE_DIR}/MSVC")

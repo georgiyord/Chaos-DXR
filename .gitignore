@@ -13,3 +13,4 @@ build-debug
 .clangd
 **.ppm
 .vs
+Chaos-Ray-Tracing

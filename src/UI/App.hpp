@@ -1,4 +1,4 @@
-#include "UI/MainWindow.hpp"
+#include "MainWindow.hpp"
 #include <qapplication.h>
 
 class App : public QApplication

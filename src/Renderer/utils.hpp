@@ -1,12 +1,14 @@
 #pragma once
 
 #include <array>
+#include <cassert>
 #include <cmath>
+#include <cstdint>
 #include <random>
 #include <span>
 #include <utility>
 #include <windows.h>
-#include <winrt/base.h>
+#include <wrl/client.h>
 
 template <typename T> class access_ptr
 {
@@ -20,7 +22,7 @@ template <typename T> class access_ptr
     access_ptr(T *ptr) noexcept : m_ptr(ptr)
     {
     }
-    access_ptr(winrt::com_ptr<T> ptr) noexcept : m_ptr(ptr.Get())
+    access_ptr(Microsoft::WRL::ComPtr<T> ptr) noexcept : m_ptr(ptr.Get())
     {
     }
 
@@ -40,35 +42,35 @@ template <typename T> class access_ptr
     }
 };
 
-[[nodiscard]] inline std::array<FLOAT, 4> randomColor()
-{
-    static std::random_device randomDevice;
-    static std::mt19937 gen(randomDevice());
-    static std::uniform_real_distribution<float> realDist(0.F, 1.F);
-    // Converts HSV to RGB space, where Saturation and Value are 100%
-    // Color circle/donut is split into sixths for every pair of RGB channels,
-    // where one is at max value
-    static std::uniform_int_distribution<UINT> intDist(0, 5);
+// [[nodiscard]] inline std::array<FLOAT, 4> randomColor()
+// {
+//     static std::random_device randomDevice;
+//     static std::mt19937 gen(randomDevice());
+//     static std::uniform_real_distribution<float> realDist(0.F, 1.F);
+//     // Converts HSV to RGB space, where Saturation and Value are 100%
+//     // Color circle/donut is split into sixths for every pair of RGB channels,
+//     // where one is at max value
+//     static std::uniform_int_distribution<UINT> intDist(0, 5);
 
-    UINT8 variation = static_cast<UINT8>(intDist(gen));
-    float offset = realDist(gen);
+//     UINT8 variation = static_cast<UINT8>(intDist(gen));
+//     float offset = realDist(gen);
 
-    switch (variation)
-    {
-    case 0:
-        return {1.F, offset, 0.F, 1.F};
-    case 1:
-        return {offset, 1.F, 0.F, 1.F};
-    case 2:
-        return {0.F, 1.F, offset, 1.F};
-    case 3:
-        return {0.F, offset, 1.F, 1.F};
-    case 4:
-        return {offset, 0.F, 1.F, 1.F};
-    default:
-        return {1.F, 0, offset, 1.F};
-    }
-}
+//     switch (variation)
+//     {
+//     case 0:
+//         return {1.F, offset, 0.F, 1.F};
+//     case 1:
+//         return {offset, 1.F, 0.F, 1.F};
+//     case 2:
+//         return {0.F, 1.F, offset, 1.F};
+//     case 3:
+//         return {0.F, offset, 1.F, 1.F};
+//     case 4:
+//         return {offset, 0.F, 1.F, 1.F};
+//     default:
+//         return {1.F, 0, offset, 1.F};
+//     }
+// }
 
 class Color_R8G8B8A8
 {
@@ -158,7 +160,7 @@ class Color_R8G8B8A8
     }
 };
 
-using Color = Color_R8G8B8A8;
+// using Color = Color_R8G8B8A8;
 
 class HSVGradient
 {
@@ -247,109 +249,109 @@ class HSVGradient
     }
 };
 
-class RedGreenGradient
-{
-    enum struct State
-    {
-        RedToYellow = 0,
-        YellowToGreen = 1,
-        GreenToYellow = 2,
-        YellowToRed = 3,
-    };
-    State state = State::RedToYellow;
-    Color m_color = Color::RED();
-    FLOAT m_delta;
+// class RedGreenGradient
+// {
+//     enum struct State
+//     {
+//         RedToYellow = 0,
+//         YellowToGreen = 1,
+//         GreenToYellow = 2,
+//         YellowToRed = 3,
+//     };
+//     State state = State::RedToYellow;
+//     Color m_color = Color::RED();
+//     FLOAT m_delta;
 
-    constexpr FLOAT getProgress()
-    {
-        switch (state)
-        {
-        case State::RedToYellow:
-            return m_color.get_Green();
-        case State::YellowToGreen:
-            return 1.F - m_color.get_Red();
-        case State::GreenToYellow:
-            return m_color.get_Red();
-        case State::YellowToRed:
-            return 1.F - m_color.get_Green();
-        }
-        std::unreachable();
-    }
+//     constexpr FLOAT getProgress()
+//     {
+//         switch (state)
+//         {
+//         case State::RedToYellow:
+//             return m_color.get_Green();
+//         case State::YellowToGreen:
+//             return 1.F - m_color.get_Red();
+//         case State::GreenToYellow:
+//             return m_color.get_Red();
+//         case State::YellowToRed:
+//             return 1.F - m_color.get_Green();
+//         }
+//         std::unreachable();
+//     }
 
-    constexpr void resetProgress()
-    {
-        switch (state)
-        {
-        case State::RedToYellow:
-            m_color = {1.F, 0.F, 0.F, 1.F};
-            return;
-        case State::YellowToGreen:
-            m_color = {1.F, 1.F, 0.F, 1.F};
-            return;
-        case State::GreenToYellow:
-            m_color = {0.F, 1.F, 0.F, 1.F};
-            return;
-        case State::YellowToRed:
-            m_color = {1.F, 1.F, 0.F, 1.F};
-            return;
-        }
-    }
+//     constexpr void resetProgress()
+//     {
+//         switch (state)
+//         {
+//         case State::RedToYellow:
+//             m_color = {1.F, 0.F, 0.F, 1.F};
+//             return;
+//         case State::YellowToGreen:
+//             m_color = {1.F, 1.F, 0.F, 1.F};
+//             return;
+//         case State::GreenToYellow:
+//             m_color = {0.F, 1.F, 0.F, 1.F};
+//             return;
+//         case State::YellowToRed:
+//             m_color = {1.F, 1.F, 0.F, 1.F};
+//             return;
+//         }
+//     }
 
-    constexpr void setProgress(FLOAT x)
-    {
-        assert(x <= 1.F && x >= 0.F);
-        switch (state)
-        {
-        case State::RedToYellow:
-            m_color.set_Green(x);
-            return;
-        case State::YellowToGreen:
-            m_color.set_Red(1.F - x);
-            return;
-        case State::GreenToYellow:
-            m_color.set_Red(x);
-            return;
-        case State::YellowToRed:
-            m_color.set_Green(1.F - x);
-            return;
-        }
-    }
+//     constexpr void setProgress(FLOAT x)
+//     {
+//         assert(x <= 1.F && x >= 0.F);
+//         switch (state)
+//         {
+//         case State::RedToYellow:
+//             m_color.set_Green(x);
+//             return;
+//         case State::YellowToGreen:
+//             m_color.set_Red(1.F - x);
+//             return;
+//         case State::GreenToYellow:
+//             m_color.set_Red(x);
+//             return;
+//         case State::YellowToRed:
+//             m_color.set_Green(1.F - x);
+//             return;
+//         }
+//     }
 
-    constexpr void updateProgressState(UINT step)
-    {
-        step %= 4;
-        state = static_cast<State>((static_cast<UINT>(state) + step) % 4);
-    }
+//     constexpr void updateProgressState(UINT step)
+//     {
+//         step %= 4;
+//         state = static_cast<State>((static_cast<UINT>(state) + step) % 4);
+//     }
 
-    void updateGradient()
-    {
-        FLOAT norm_delta = std::fmod(m_delta, 4.F);
-        UINT floor = static_cast<UINT>(std::floor(norm_delta));
-        FLOAT progress = getProgress();
-        progress += norm_delta - static_cast<FLOAT>(floor);
-        if (progress >= 1.F)
-        {
-            floor += 1;
-            floor %= 4;
-            progress -= 1.F;
-        }
-        updateProgressState(floor);
-        resetProgress();
-        setProgress(progress);
-    }
+//     void updateGradient()
+//     {
+//         FLOAT norm_delta = std::fmod(m_delta, 4.F);
+//         UINT floor = static_cast<UINT>(std::floor(norm_delta));
+//         FLOAT progress = getProgress();
+//         progress += norm_delta - static_cast<FLOAT>(floor);
+//         if (progress >= 1.F)
+//         {
+//             floor += 1;
+//             floor %= 4;
+//             progress -= 1.F;
+//         }
+//         updateProgressState(floor);
+//         resetProgress();
+//         setProgress(progress);
+//     }
 
-  public:
-    RedGreenGradient(FLOAT m_delta = 0.F) : m_delta(m_delta) {};
-    [[nodiscard]] constexpr const Color &getColorView()
-    {
-        updateGradient();
-        return m_color;
-    }
-    constexpr void updateDelta(FLOAT delta)
-    {
-        m_delta = delta;
-    }
-};
+//   public:
+//     RedGreenGradient(FLOAT m_delta = 0.F) : m_delta(m_delta) {};
+//     [[nodiscard]] constexpr const Color &getColorView()
+//     {
+//         updateGradient();
+//         return m_color;
+//     }
+//     constexpr void updateDelta(FLOAT delta)
+//     {
+//         m_delta = delta;
+//     }
+// };
 
 // void writeImage(RechtData recht, LPCWSTR name)
 // {
@@ -423,20 +425,73 @@ template <UINT64 Capacity> class UINTRingBuffer
 
 struct Vertex
 {
-    std::array<FLOAT, 2> coords;
-    constexpr Vertex(FLOAT x, FLOAT y) : coords({x, y})
+    std::array<FLOAT, 3> coords;
+    constexpr Vertex(FLOAT x, FLOAT y, FLOAT z) noexcept : coords({x, y, z})
     {
     }
-    constexpr Vertex() : coords({0, 0})
+    constexpr Vertex() noexcept : coords({0, 0, 0})
     {
     }
-    [[nodiscard]] const void *data() const
+    [[nodiscard]] constexpr const float *cdata() const noexcept
     {
         return coords.data();
     }
+    [[nodiscard]] constexpr float *data() noexcept
+    {
+        return coords.data();
+    }
+    FLOAT &operator[](UINT idx)
+    {
+        return coords[idx];
+    }
 };
 
-struct FrameData
+// struct FrameData
+// {
+//     Vertex cursorPos; // NDC space
+// };
+
+using u64 = uint64_t;
+using u32 = uint32_t;
+using u16 = uint16_t;
+using u8 = uint8_t;
+using i64 = int64_t;
+using i32 = int32_t;
+using i16 = int16_t;
+using i8 = int8_t;
+
+constexpr float floatInf = std::numeric_limits<float>::infinity();
+constexpr float floatNaN = std::numeric_limits<float>::quiet_NaN();
+
+template <size_t N>
+    requires(N > 0)
+class AtomicBoolArray
 {
-    Vertex cursorPos; // NDC space
+    std::array<std::atomic<u64>, 1 + (N - 1) / 64> data;
+
+  public:
+    AtomicBoolArray()
+    {
+        // windows little endianness
+        memset(data.data(), 0, 1 + (N - 1) / 8);
+    }
+
+    void set(size_t bit)
+    {
+        std::atomic<u64> &el = data[bit / 64];
+        bit %= 64;
+        el.fetch_or(static_cast<u64>(1) << bit, std::memory_order_relaxed);
+    }
+    void clear(size_t bit)
+    {
+        std::atomic<u64> &el = data[bit / 64];
+        bit %= 64;
+        el.fetch_and(~(static_cast<u64>(1) << bit), std::memory_order_relaxed);
+    }
+    bool operator[](size_t bit)
+    {
+        std::atomic<u64> &el = data[bit / 64];
+        bit %= 64;
+        return (el.load(std::memory_order_relaxed) >> bit) & 1;
+    }
 };
