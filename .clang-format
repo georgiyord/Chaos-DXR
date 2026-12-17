@@ -1,1 +1,9 @@
 BasedOnStyle: Microsoft
+PackParameters:
+#   BinPack: AlwaysOnePerLine
+  BinPack: OnePerLine
+PackArguments:
+  BinPack: OnePerLine
+BreakAfterOpenBracketFunction: false
+AllowAllArgumentsOnNextLine: false
+PackConstructorInitializers: CurrentLine
